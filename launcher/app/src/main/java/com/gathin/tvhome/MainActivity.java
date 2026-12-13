@@ -3909,7 +3909,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         android.view.animation.Interpolator ease = new android.view.animation.DecelerateInterpolator(1.6f);
         panel.setAlpha(0f);
         if (at[1] - gap - height >= 0) {
-            int x = (gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.END ? at[0] + anchor.getWidth() - width : at[0];
+            int right = at[0] + anchor.getWidth();
+            ViewGroup topButtons = findViewById(R.id.topButtons);
+            if (anchor.getParent() == topButtons) {   // line up with the icon group's right edge, not the one icon's
+                for (int i = topButtons.getChildCount() - 1; i >= 0; i--) {
+                    View b = topButtons.getChildAt(i);
+                    if (b.getVisibility() == View.VISIBLE && b.getWidth() > 0) {
+                        int[] bp = new int[2];
+                        b.getLocationInWindow(bp);
+                        right = bp[0] + b.getWidth();
+                        break;
+                    }
+                }
+            }
+            boolean inBar = anchor.getParent() == topButtons;
+            int x = inBar || (gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.END ? right - width : at[0];
             x = Math.max(0, Math.min(x, root.getWidth() - width));
             panel.setPivotY(height);
             panel.setScaleY(0.92f);
