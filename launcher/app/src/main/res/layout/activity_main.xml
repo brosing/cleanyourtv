@@ -42,7 +42,7 @@
             android:format24Hour="HH:mm"
             android:textColor="#F2FFFFFF"
             android:textSize="104sp"
-            android:fontFamily="@string/font_light"
+            android:fontFamily="@font/outfit_bold"
             android:letterSpacing="-0.02"
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
