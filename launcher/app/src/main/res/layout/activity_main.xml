@@ -62,7 +62,7 @@
                 android:layout_height="wrap_content"
                 android:singleLine="true"
                 android:textColor="#F2FFFFFF"
-                android:textSize="30sp"
+                android:textSize="24sp"
                 android:fontFamily="@string/font_medium"
                 android:includeFontPadding="false"
                 android:shadowColor="#66000000"
