@@ -715,7 +715,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     singleRow, cfg.dockBandAll);
             dockDecoration.setPaddingCapPx(cfg.dockPadding * density);
             dockDecoration.setOnLeadingChanged(this::updateRowCentering);
-            if (dockHeader) dockDecoration.setBandListener(this::placeDockHeader);
+            if (cfg.dockReflection) {
+                reflection = new ReflectionView(this, root, grid, density);
+                root.addView(reflection, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                    @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) { reflection.touch(); }
+                });
+                grid.addOnLayoutChangeListener((v, a, b, c, d, oa, ob, oc, od) -> reflection.touch());
+            }
+            final boolean frost = wallpaperPlayer != null && wallpaperPlayer.blurView() != null;
+            if (dockHeader || frost || reflection != null) {
+                dockDecoration.setBandListener((l, t, r, b, p) -> {
+                    if (dockHeader) placeDockHeader(l, t, r, b, p);
+                    if (frost) frostBand(l, t, r, b);
+                    if (reflection != null) reflection.touch();
+                });
+            }
             grid.addItemDecoration(dockDecoration);
         }
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
@@ -1288,6 +1303,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** dock_header: the caption above the band's left corner, the top buttons above its right corner, on one line. */
     private float[] headerBand;
+    /** dock_reflection: the mirrored tiles under the dock. */
+    private ReflectionView reflection;
+
+    /** dock_blur: the blurred wallpaper copy shows only inside the dock band, with the band's rounded corners. */
+    private void frostBand(float l, float t, float r, float b) {
+        ImageView blur = wallpaperPlayer.blurView();
+        Rect band = new Rect(Math.round(l), Math.round(t), Math.round(r), Math.round(b));
+        root.offsetDescendantRectToMyCoords(grid, band);
+        final float radius = dockDecoration.bandRadius();
+        blur.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(band, radius); }
+        });
+        blur.setClipToOutline(true);
+        blur.setVisibility(View.VISIBLE);
+        blur.invalidateOutline();
+    }
 
     private void placeDockHeader(float l, float t, float r, float b, float padding) {
         if (dockCaption == null) return;
@@ -2041,6 +2072,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     public void onTileFocused(int position, View card) {
+        if (reflection != null) reflection.touch();
         lastFocused = position;
         lastFocusedKey = adapter.keyAt(position);
         if (dockCaption != null) {

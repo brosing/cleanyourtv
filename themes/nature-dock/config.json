@@ -37,5 +37,8 @@
   "dock_visible": 4,
   "dock_caption": true,
   "dock_header": true,
-  "dock_padding": 14
+  "dock_padding": 14,
+  "dock_blur": true,
+  "dock_reflection": true,
+  "wallpaper_motion": true
 }

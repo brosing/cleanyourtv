@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -33,6 +34,14 @@ import java.util.concurrent.Executors;
 final class WallpaperPlayer {
     private final FrameLayout root;
     private final ImageView image;
+    /** wallpaper_motion: a second picture layer above the first (crossfade) and the drift animators. */
+    private final ImageView front;
+    private final boolean motion;
+    /** True when the next picture goes on the front layer. */
+    private boolean nextIsFront = true;
+    private ValueAnimator driftBack, driftFront;
+    /** dock_blur: a tiny blurred copy of the picture, drawn only inside the dock band (see blurView()). */
+    private final ImageView blur;
     private final int backgroundColor;
     private final List<File> files;
     private final long interval;
@@ -90,11 +99,29 @@ final class WallpaperPlayer {
         image = new ImageView(context);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        motion = config.wallpaperMotion && config.wallpaperEnabled;
+        front = motion ? new ImageView(context) : null;
+        if (front != null) {
+            front.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            front.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            front.setAlpha(0f);
+        }
+        blur = config.dockBlur && config.wallpaperEnabled ? new ImageView(context) : null;
+        if (blur != null) {
+            blur.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            blur.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            blur.setVisibility(View.GONE);
+        }
         names = config.wallpaperCaptions && config.wallpaperEnabled && !files.isEmpty()
                 ? WallpaperCaptions.read(files.get(0).getParentFile()) : Collections.emptyMap();
         caption = names.isEmpty() ? null : makeCaption(context, root);
         if (config.wallpaperEnabled && !files.isEmpty()) {
             root.addView(image, 0, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            int at = 1;
+            if (front != null) root.addView(front, at++, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (blur != null) root.addView(blur, at, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             showFirst();
         }
@@ -111,9 +138,10 @@ final class WallpaperPlayer {
         File first = WallpaperRotation.find(playable, previous);
         if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
         while (first != null) {
-            Bitmap bitmap = decode(first);
+            Bitmap[] small = new Bitmap[1];
+            Bitmap bitmap = decode(first, small);
             if (bitmap != null) {
-                show(bitmap);
+                show(bitmap, small[0], false);
                 // The picture covers the whole screen: the root's plain colour under it is overdraw.
                 root.setBackground(null);
                 displayed = first.getName();
@@ -132,11 +160,15 @@ final class WallpaperPlayer {
 
     void start() {
         active = true;
+        if (driftBack != null && driftBack.isPaused()) driftBack.resume();
+        if (driftFront != null && driftFront.isPaused()) driftFront.resume();
         update();
     }
 
     void stop() {
         active = false;
+        if (driftBack != null && driftBack.isRunning()) driftBack.pause();
+        if (driftFront != null && driftFront.isRunning()) driftFront.pause();
     }
 
     /** Drops the wallpaper texture when Home is hidden and Android asks the process to free memory. */
@@ -164,6 +196,8 @@ final class WallpaperPlayer {
     void close() {
         active = false;
         closed = true;
+        if (driftBack != null) driftBack.cancel();
+        if (driftFront != null) driftFront.cancel();
         decoder.shutdownNow();
     }
 
@@ -181,7 +215,8 @@ final class WallpaperPlayer {
         File next = selected;
         loading = true;
         decoder.execute(() -> {
-            Bitmap bitmap = decode(next);
+            Bitmap[] small = new Bitmap[1];
+            Bitmap bitmap = decode(next, small);
             root.post(() -> {
                 loading = false;
                 if (closed || !active) {
@@ -194,7 +229,7 @@ final class WallpaperPlayer {
                     update();
                     return;
                 }
-                show(bitmap);
+                show(bitmap, small[0], true);
                 displayed = next.getName();
                 showCaption(true);
                 if (!displayed.equals(previous) || changed == 0) {
@@ -283,17 +318,117 @@ final class WallpaperPlayer {
         return key.toString();
     }
 
+    /** The blurred layer for the dock band; MainActivity sets its outline to the band. Null when dock_blur is off. */
+    ImageView blurView() { return blur; }
+
     /** Puts a picture on screen and releases the previous one after a frame has drawn the new one. */
-    private void show(Bitmap bitmap) {
+    private void show(Bitmap bitmap, Bitmap small, boolean fade) {
         Bitmap old = current;
         current = bitmap;
         // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
         root.setBackground(null);
-        image.setImageBitmap(bitmap);
-        if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
+        boolean animate = motion && (android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
+        if (!animate) {
+            image.setImageBitmap(bitmap);
+        } else if (!fade || image.getDrawable() == null) {
+            image.setImageBitmap(bitmap);
+            drift(image, true);
+        } else {
+            // Fade the new picture in over the old one: the front layer fades up, or fades away to show the back one.
+            ImageView next = nextIsFront ? front : image;
+            next.setImageBitmap(bitmap);
+            drift(next, nextIsFront);
+            if (nextIsFront) {
+                front.setAlpha(0f);
+                front.animate().alpha(1f).setDuration(1600).start();
+            } else {
+                image.setAlpha(1f);
+                front.animate().alpha(0f).setDuration(1600).start();
+            }
+            nextIsFront = !nextIsFront;
+        }
+        if (blur != null && small != null) {
+            android.graphics.drawable.Drawable fresh = new android.graphics.drawable.BitmapDrawable(root.getResources(), small);
+            android.graphics.drawable.Drawable before = blur.getDrawable();
+            if (animate && fade && before != null) {
+                android.graphics.drawable.TransitionDrawable t =
+                        new android.graphics.drawable.TransitionDrawable(new android.graphics.drawable.Drawable[]{before, fresh});
+                blur.setImageDrawable(t);
+                t.setCrossFadeEnabled(true);
+                t.startTransition(1600);
+            } else {
+                blur.setImageDrawable(fresh);
+            }
+        }
+        // The old picture can still be on a fading layer: keep it until the fade is over.
+        if (old != null && old != bitmap) image.postDelayed(old::recycle, animate && fade ? 2200 : 500);
     }
 
-    private Bitmap decode(File file) {
+    /** A slow zoom and pan on a picture layer, back and forth, on the GPU only; a new random direction per picture. */
+    private void drift(ImageView v, boolean isFront) {
+        ValueAnimator previous = isFront ? driftFront : driftBack;
+        if (previous != null) previous.cancel();
+        float w = Math.max(1, width), h = Math.max(1, height);
+        v.setPivotX(w * (0.35f + random.nextFloat() * 0.3f));
+        v.setPivotY(h * (0.35f + random.nextFloat() * 0.3f));
+        float dx = (random.nextBoolean() ? 1 : -1) * w * 0.012f, dy = (random.nextBoolean() ? 1 : -1) * h * 0.012f;
+        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(38_000);
+        a.setRepeatCount(ValueAnimator.INFINITE);
+        a.setRepeatMode(ValueAnimator.REVERSE);
+        a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        a.addUpdateListener(x -> {
+            float f = (float) x.getAnimatedValue();
+            float s = 1f + 0.08f * f;
+            v.setScaleX(s);
+            v.setScaleY(s);
+            v.setTranslationX(dx * f);
+            v.setTranslationY(dy * f);
+        });
+        if (isFront) driftFront = a; else driftBack = a;
+        a.start();
+        if (!active) a.pause();
+    }
+
+    private static Bitmap blurred(Bitmap source, int targetW, int targetH) {
+        // A tiny copy, softened with a few box passes; the view scales it back up with filtering, which blurs it more.
+        int w = Math.max(8, targetW / 14), h = Math.max(8, targetH / 14);
+        // Centre-cropped to the screen's shape first, so it lines up with the CENTER_CROP picture drawn above it.
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        int sw = source.getWidth(), sh = source.getHeight();
+        float dstAspect = targetW / (float) targetH;
+        int cw = sw, ch = sh;
+        if (sw / (float) sh > dstAspect) cw = Math.round(sh * dstAspect); else ch = Math.round(sw / dstAspect);
+        android.graphics.Rect srcRect = new android.graphics.Rect((sw - cw) / 2, (sh - ch) / 2, (sw + cw) / 2, (sh + ch) / 2);
+        new Canvas(out).drawBitmap(source, srcRect, new android.graphics.Rect(0, 0, w, h),
+                new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        int[] px = new int[w * h], tmp = new int[w * h];
+        out.getPixels(px, 0, w, 0, 0, w, h);
+        for (int pass = 0; pass < 3; pass++) {
+            boxPass(px, tmp, w, h, true);
+            boxPass(tmp, px, w, h, false);
+        }
+        out.setPixels(px, 0, w, 0, 0, w, h);
+        return out;
+    }
+
+    private static void boxPass(int[] in, int[] out, int w, int h, boolean horizontal) {
+        int r = 2;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int a = 0, rr = 0, g = 0, b = 0, n = 0;
+                for (int k = -r; k <= r; k++) {
+                    int xx = horizontal ? Math.min(w - 1, Math.max(0, x + k)) : x;
+                    int yy = horizontal ? y : Math.min(h - 1, Math.max(0, y + k));
+                    int p = in[yy * w + xx];
+                    a += p >>> 24; rr += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255; n++;
+                }
+                out[y * w + x] = (a / n << 24) | (rr / n << 16) | (g / n << 8) | (b / n);
+            }
+        }
+    }
+
+    private Bitmap decode(File file, Bitmap[] smallOut) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
@@ -319,6 +454,7 @@ final class WallpaperPlayer {
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
             if (decoded == null) return null;
             if (dimColor != 0) new Canvas(decoded).drawColor(dimColor);
+            if (blur != null && smallOut != null) smallOut[0] = blurred(decoded, this.width, this.height);
             // One copy in GPU memory instead of a software bitmap plus its texture; the decode stays off the UI
             // thread for rotations, and Home's return no longer uploads 4-8 MB to the GPU.
             Bitmap gpu = decoded.copy(Bitmap.Config.HARDWARE, false);
