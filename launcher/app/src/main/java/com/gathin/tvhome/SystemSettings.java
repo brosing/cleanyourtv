@@ -62,6 +62,19 @@ final class SystemSettings {
     }
 
     /** The TV's App info page for pkg, or null where the firmware has none (CVTE's settings app, #1202). */
+    /** The system uninstall prompt for pkg; null for system apps, which cannot be uninstalled, or when nothing handles it. */
+    @SuppressWarnings("deprecation")
+    static Intent uninstall(Context context, String pkg) {
+        try {
+            android.content.pm.ApplicationInfo ai = context.getPackageManager().getApplicationInfo(pkg, 0);
+            if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) return null;
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+        Intent delete = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + pkg));
+        return context.getPackageManager().resolveActivity(delete, PackageManager.MATCH_DEFAULT_ONLY) != null ? delete : null;
+    }
+
     static Intent appInfo(Context context, String pkg) {
         Intent info = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
         return context.getPackageManager().resolveActivity(info, PackageManager.MATCH_DEFAULT_ONLY) != null ? info : null;

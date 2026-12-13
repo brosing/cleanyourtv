@@ -32,6 +32,27 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final boolean bandVisible;
     /** single_row: the tiles after the dock share its row, so they take the same offsets to stay level with it. */
     private final boolean singleRow;
+    /** single_row with fewer tiles than columns: the first tile's offset that centres the row, in px (see setCenterShift). */
+    private int centerShift;
+    private boolean centerRtl;
+    /** Leading room the first tile still needs so the band's left padding equals its top padding (px); set while drawing. */
+    private int neededLeading;
+    /** The padding the band used on its last draw (dock_even_padding), px. */
+    private float lastEven;
+    /** Told where the band is (grid coordinates) when it moves, so the caption and buttons above it can follow. */
+    interface BandListener { void onBand(float left, float top, float right, float bottom, float padding); }
+    private BandListener bandListener;
+    private float bandL, bandT, bandR, bandB;
+    void setBandListener(BandListener l) { bandListener = l; }
+    private float paddingCap = Float.MAX_VALUE;
+    void setPaddingCapPx(float px) { paddingCap = px > 0 ? px : Float.MAX_VALUE; }
+    /** dock_visible: the row sits in a window; the band stops at its edges and its padding sizes from the full width. */
+    private int windowPad;
+    void setWindowPad(int px) { windowPad = px; }
+    private Runnable onLeadingChanged;
+    void setOnLeadingChanged(Runnable r) { onLeadingChanged = r; }
+    /** The leading offset the row needs beyond the centring, for the band's left padding to match its top padding. */
+    int neededLeading() { return neededLeading; }
     /** dock_band_all: in a single row, the band runs behind every app instead of the dock apps only. */
     private final boolean bandAll;
 
@@ -61,6 +82,14 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         edge.setColor(lightGlass ? 0x38FFFFFF : translucent ? 0x26FFFFFF : 0x1FFFFFFF);
     }
 
+    /** Sets the offset that centres a short single row; true when it changed, so the caller re-lays the row out. */
+    boolean setCenterShift(int px, boolean rtl) {
+        if (px == centerShift && rtl == centerRtl) return false;
+        centerShift = px;
+        centerRtl = rtl;
+        return true;
+    }
+
     /** Concentric corners: the band's radius is the tiles' radius plus the band's padding around them. */
     static float radiusPx(float tileRadiusPx, float paddingPx) {
         return tileRadiusPx + paddingPx;
@@ -82,6 +111,10 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         if (pos >= 0 && (singleRow || pos < dockSize)) {
             outRect.top = (int) (6 * density);
             outRect.bottom = (int) (12 * density);
+            if (singleRow && pos == 0) {
+                if (centerRtl) outRect.right = centerShift;
+                else outRect.left = centerShift;
+            }
         }
     }
 
@@ -121,10 +154,20 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         float radius = AppAdapter.cornerRadius(cardWidth, density);
         if (evenPadding) {
             // The same padding on all four sides, so the band's corners are concentric with the tiles' everywhere.
-            int inner = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+            int inner = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight() + 2 * windowPad;
             // A single row's tiles can run off the screen, so only its top limits the padding; its ends are clamped below.
             float room = (singleRow ? rect.top : Math.min(rect.top, Math.min(rect.left, parent.getWidth() - rect.right))) - density;
-            float even = evenPaddingPx(inner, dockSize, cardWidth, room);
+            float even = Math.min(paddingCap, evenPaddingPx(inner, dockSize, cardWidth, room));
+            if (singleRow && windowPad == 0 && !centerRtl && parent.getChildCount() > 0 && parent.getChildAdapterPosition(parent.getChildAt(0)) == 0) {
+                // The first tile is on screen: keep as much room left of it as there is above it, so the band's
+                // rounded end is not squeezed against the grid's edge.
+                int want = Math.max(0, Math.round(even + density - (rect.left - centerShift)));
+                if (want != neededLeading) {
+                    neededLeading = want;
+                    if (onLeadingChanged != null) parent.post(onLeadingChanged);
+                }
+            }
+            lastEven = even;
             rect.inset(-even, -even);
             radius = radiusPx(radius, even);
         } else {
@@ -132,11 +175,23 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             rect.inset(singleRow ? -sidePad : -side, -pad);
             radius = 26 * density;
         }
-        if (singleRow) {
+        float cellPx = parent.getChildCount() > 0 ? parent.getChildAt(0).getWidth()
+                : (parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight() + 2 * windowPad) / dockSize;
+        float region = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+        boolean fullWindow = singleRow && windowPad > 0 && evenPadding && parent.getAdapter() != null
+                && parent.getAdapter().getItemCount() * cellPx >= region - 1f;
+        if (fullWindow) {
+            // dock_visible with more apps than fit: the band is the window itself, with the same padding left and right
+            // as above and below the tiles however far the row has scrolled.
+            float half = (cellPx - cardWidth) / 2f;
+            rect.left = parent.getPaddingLeft() + half - lastEven;
+            rect.right = parent.getWidth() - parent.getPaddingRight() - half + lastEven;
+        } else if (singleRow) {
             // Tiles past the screen's edge: the band stops at the grid's edge with its rounded end instead of being
             // sliced square there.
-            rect.left = Math.max(rect.left, density);
-            rect.right = Math.min(rect.right, parent.getWidth() - density);
+            float margin = windowPad > 0 ? 4 * density : density;
+            rect.left = Math.max(rect.left, windowPad > 0 ? parent.getPaddingLeft() - margin : density);
+            rect.right = Math.min(rect.right, windowPad > 0 ? parent.getWidth() - parent.getPaddingRight() + margin : parent.getWidth() - density);
         }
         rect.bottom += namesRoom;
         if (lightGlass && (rect.top != shaderTop || rect.bottom != shaderBottom)) {
@@ -145,6 +200,11 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
                     Shader.TileMode.CLAMP));
             shaderTop = rect.top;
             shaderBottom = rect.bottom;
+        }
+        if (bandListener != null && (rect.left != bandL || rect.top != bandT || rect.right != bandR || rect.bottom != bandB)) {
+            bandL = rect.left; bandT = rect.top; bandR = rect.right; bandB = rect.bottom;
+            final float l = bandL, t = bandT, r = bandR, b = bandB, e = lastEven;
+            parent.post(() -> bandListener.onBand(l, t, r, b, e));
         }
         c.drawRoundRect(rect, radius, radius, band);
         c.drawRoundRect(rect, radius, radius, edge);

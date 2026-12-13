@@ -206,6 +206,16 @@ final class Config {
     final boolean settingsKeyPanel;
     /** The on-screen Settings button opens the quick settings panel too (settings_button_panel). */
     final boolean settingsButtonPanel;
+    /** A large centred clock and date over the wallpaper instead of the small top-left header (config.xml, hero_clock). */
+    final boolean heroClock;
+    /** single_row: only this many apps show at once, in a centred window; the rest scroll in. 0 = the whole width (config.xml, dock_visible). */
+    final int dockVisible;
+    /** The focused app's name under the dock, in place of names under the tiles (config.xml, dock_caption). */
+    final boolean dockCaption;
+    /** With dock_caption: the name sits above the dock's left, the top buttons above its right as plain icons, and the dock is lower (config.xml, dock_header). */
+    final boolean dockHeader;
+    /** Cap on the dock band's padding around the tiles, in dp; 0 = the gap between tiles (config.xml, dock_padding). */
+    final int dockPadding;
     /** Home puts the remote's accessibility helpers back after a force stop (restore_key_services; ServiceRepair). */
     final boolean restoreKeyServices;
     /** Whether themes may show a wallpaper (config.json, wallpaper). */
@@ -304,7 +314,7 @@ final class Config {
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean dockBand, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
                    Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean waitStorage, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
-                   boolean settingsKeyClearTask, boolean settingsButtonPanel) {
+                   boolean settingsKeyClearTask, boolean settingsButtonPanel, boolean heroClock, int dockVisible, boolean dockCaption, boolean dockHeader, int dockPadding) {
         this.handleViewInputs = handleViewInputs;
         this.tileMenu = tileMenu;
         this.inputKeycodes = inputKeycodes;
@@ -376,6 +386,11 @@ final class Config {
         this.settingsKeycodes = settingsKeycodes;
         this.settingsKeyPanel = settingsKeyPanel;
         this.settingsButtonPanel = settingsButtonPanel;
+        this.heroClock = heroClock;
+        this.dockVisible = dockVisible;
+        this.dockCaption = dockCaption;
+        this.dockHeader = dockHeader && dockCaption;
+        this.dockPadding = dockPadding;
         this.restoreKeyServices = restoreKeyServices;
         this.wallpaperEnabled = wallpaperEnabled;
         this.wallpaper = wallpaper;
@@ -524,6 +539,11 @@ final class Config {
         int[] settingsKeycodes = res.getIntArray(R.array.settings_key_keycodes);
         boolean settingsKeyPanel = res.getBoolean(R.bool.settings_key_panel);
         boolean settingsButtonPanel = res.getBoolean(R.bool.settings_button_panel);
+        boolean heroClock = res.getBoolean(R.bool.hero_clock);
+        int dockVisible = res.getInteger(R.integer.dock_visible);
+        boolean dockCaption = res.getBoolean(R.bool.dock_caption);
+        boolean dockHeader = res.getBoolean(R.bool.dock_header);
+        int dockPadding = res.getInteger(R.integer.dock_padding);
         boolean restoreKeyServices = res.getBoolean(R.bool.restore_key_services);
         int[] inputKeycodes = res.getIntArray(R.array.input_key_keycodes);
         boolean handleViewInputs = res.getBoolean(R.bool.handle_view_inputs);
@@ -643,6 +663,11 @@ final class Config {
             settingsKeycodes = intArray(json, "settings_key_keycodes", settingsKeycodes);
             settingsKeyPanel = bool(json, "settings_key_panel", settingsKeyPanel);
             settingsButtonPanel = bool(json, "settings_button_panel", settingsButtonPanel);
+            heroClock = bool(json, "hero_clock", heroClock);
+            dockVisible = json.optInt("dock_visible", dockVisible);
+            dockCaption = bool(json, "dock_caption", dockCaption);
+            dockHeader = bool(json, "dock_header", dockHeader);
+            dockPadding = json.optInt("dock_padding", dockPadding);
             restoreKeyServices = bool(json, "restore_key_services", restoreKeyServices);
             inputKeycodes = intArray(json, "input_key_keycodes", inputKeycodes);
             handleViewInputs = bool(json, "handle_view_inputs", handleViewInputs);
@@ -753,7 +778,7 @@ final class Config {
                 Math.max(0, Math.min(90, clockWallpaperDim)), clockGlow, glassStyle, singleRow && dockRow, dockBandAll, lunar, lunarOffset,
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
-                settingsKeyClearTask, settingsButtonPanel);
+                settingsKeyClearTask, settingsButtonPanel, heroClock, Math.max(0, dockVisible), dockCaption, dockHeader, Math.max(0, dockPadding));
     }
 
     /**

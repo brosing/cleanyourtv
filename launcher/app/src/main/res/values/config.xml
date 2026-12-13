@@ -18,10 +18,6 @@
 
     <!-- Apps pinned to the dock row at the bottom, in this order. Missing apps are skipped. -->
     <string-array name="dock_apps">
-        <item>com.netflix.ninja</item>
-        <item>com.amazon.amazonvideo.livingroom</item>
-        <item>com.google.android.youtube.tv</item>
-        <item>in.startv.hotstar</item>
     </string-array>
     <!-- With fewer dock_apps than columns (or a dock app that is not installed), the free dock slots take
          the first grid apps, so the dock never shows a gap. false leaves them empty (#162); a theme can
@@ -194,6 +190,23 @@
          Settings (hold OK on it still opens the launcher menu). Off by default; independent of settings_key_panel,
          which covers the remote's keys only. Also "settings_button_panel" in a theme's config.json. -->
     <bool name="settings_button_panel">false</bool>
+    <!-- A large centred clock and date in the middle of Home, over the wallpaper, instead of the small header at
+         the top left. The top buttons stay. Can also be set with "hero_clock": true in a theme's config.json. -->
+    <bool name="hero_clock">false</bool>
+    <!-- With single_row: how many apps the dock shows at once. The row sits in a centred window that wide, with the
+         tile size the columns give, and the other apps scroll in from the right. 0 = the whole width. Can also be
+         set with "dock_visible" in a theme's config.json. -->
+    <integer name="dock_visible">0</integer>
+    <!-- The focused app's name in a line under the dock, instead of names under the tiles. Can also be set with
+         "dock_caption": true in a theme's config.json. -->
+    <bool name="dock_caption">false</bool>
+    <!-- With dock_caption: the name above the dock's left corner and the top buttons above its right corner, as
+         plain icons without the pill border, the dock itself lower on the screen. Can also be set with "dock_header":
+         true in a theme's config.json. -->
+    <bool name="dock_header">false</bool>
+    <!-- With dock_even_padding: the most padding, in dp, the dock band keeps around its tiles (top, left, bottom and
+         right alike). 0 = as much as the gap between tiles. Can also be set with "dock_padding" in a theme. -->
+    <integer name="dock_padding">0</integer>
     <!-- true: those Settings buttons clear the TV Settings task before opening Settings (with settings_key_panel off).
          On some MediaTek boards KEYCODE_SETTINGS is also a global key: com.mediatek.tv.service opens Display & Sound in
          the same task before the helper sees the press, so Settings stacked on it and Back landed there (Skyworth
@@ -320,7 +333,7 @@
     <!-- The dock as its own row: a lighter band, no names under the tiles, parked low on the screen with the top
          shelf above it. false makes the dock apps simply the first tiles of one plain grid (still in dock_apps
          order, no empty slots), with names under every tile and the glow behind every focused tile. -->
-    <bool name="dock_row">true</bool>
+    <bool name="dock_row">false</bool>
     <!-- Inputs, Wi-Fi and Settings folded into one round gear at the top right, like Google TV: OK drops a menu
          with the three, hold OK keeps the launcher menu. Off by default; a theme can set "top_menu": true. -->
     <bool name="top_menu">false</bool>
@@ -332,7 +345,7 @@
          also be set with "dock_glass": true in a theme's config.json. -->
     <bool name="dock_glass">false</bool>
     <!-- Draw the dock band and its edge. false leaves the tiles floating on the wallpaper (config.xml dock_band). -->
-    <bool name="dock_band">true</bool>
+    <bool name="dock_band">false</bool>
     <!-- Every app in one row: the dock apps first, the rest after them, and the row scrolls sideways when focus
          reaches its edge. No grid below; rows_below_dock is ignored. Needs dock_row. Can also be set with
          "single_row" in a theme. -->
@@ -427,7 +440,7 @@
 
     <!-- The focused dock app's name in large type above the dock. false keeps only the glow, which leaves room
          for bigger tiles when rows_below_dock is 2 or 3. -->
-    <bool name="dock_title">true</bool>
+    <bool name="dock_title">false</bool>
 
     <!-- Tiles per row in the grid; the dock always has this many slots. Tiles are 180dp wide at 4 columns and
          shrink to fit from 5 up (about 144dp at 5, 117dp at 6 on a 1080p TV). -->
@@ -531,7 +544,7 @@
     <!-- The glow behind the dock in the focused app's colour (red for YouTube, blue for Prime Video). false keeps
          only background_color or the wallpaper behind everything. Can also be set with "ambient_glow": false in a
          theme's config.json. -->
-    <bool name="ambient_glow">true</bool>
+    <bool name="ambient_glow">false</bool>
     <!-- true: when the focus moves to an app of another colour, the ambient glow takes the new colour in one frame
          instead of dimming and fading back in. Each frame of that fade repaints the whole screen, about 40 per key
          press, which a slow GPU such as the Mali-G52 cannot keep up with. Can also be set with "glow_snap" in a

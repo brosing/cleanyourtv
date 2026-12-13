@@ -23,6 +23,62 @@
         android:visibility="gone"
         android:importantForAccessibility="no" />
 
+    <!-- Centred hero clock (hero_clock); hidden otherwise. -->
+    <LinearLayout
+        android:id="@+id/heroClock"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginBottom="48dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextClock
+            android:id="@+id/heroClockTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="h:mm a"
+            android:format24Hour="HH:mm"
+            android:textColor="#F2FFFFFF"
+            android:textSize="104sp"
+            android:fontFamily="@string/font_light"
+            android:letterSpacing="-0.02"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:shadowColor="#66000000"
+            android:shadowRadius="18" />
+
+        <TextClock
+            android:id="@+id/heroClockDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:format12Hour="EEEE, MMMM d"
+            android:format24Hour="EEEE, MMMM d"
+            android:textColor="#D9FFFFFF"
+            android:textSize="22sp"
+            android:fontFamily="@string/font_regular"
+            android:shadowColor="#66000000"
+            android:shadowRadius="12" />
+    </LinearLayout>
+
+    <!-- The focused app's name under the dock (dock_caption); hidden otherwise. -->
+    <TextView
+        android:id="@+id/dockCaption"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|left"
+        android:alpha="0"
+        android:singleLine="true"
+        android:textColor="#F2FFFFFF"
+        android:textSize="17sp"
+        android:fontFamily="@string/font_medium"
+        android:letterSpacing="0.04"
+        android:shadowColor="#80000000"
+        android:shadowRadius="10"
+        android:visibility="gone" />
+
     <!-- Ambient glow in the colour of the focused dock app. -->
     <View
         android:id="@+id/ambient"

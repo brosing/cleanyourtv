@@ -183,6 +183,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean advancedEffects;
     private TextView greeting;
     private View clockBlock;
+    /** The centred clock of hero_clock, or null; it replaces clockBlock, which then stays invisible. */
+    private View heroClock;
     private View btnInputs;
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
     private boolean showInputsPill = true;
@@ -493,6 +495,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         reducedMotion = cfg.reducedMotion;
         dockRow = cfg.dockRow;
         singleRow = cfg.singleRow;
+        dockVisible = cfg.dockVisible;
+        if (cfg.dockCaption) {
+            dockCaption = findViewById(R.id.dockCaption);
+            dockCaption.setVisibility(View.VISIBLE);
+            dockHeader = cfg.dockHeader;
+            if (dockHeader) flattenTopButtons();
+        }
         focusOvershoot = cfg.focusOvershoot;
         festival = cfg.festival;
         festive = festival.active(LocalDate.now());
@@ -559,6 +568,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockRefresh = new ClockRefresh(clockBlock);
         greetingColor = greeting.getCurrentTextColor();
         if (!cfg.showGreeting) greeting.setVisibility(View.GONE);
+        heroClock = cfg.heroClock ? findViewById(R.id.heroClock) : null;
         // Keep the other header layouts as designed: their extra lines change the block's centre.
         if (!cfg.showGreeting && !cfg.dateBelowClock && !cfg.shamsiDate && !cfg.lunarDate
                 && !cfg.topMenu && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
@@ -700,8 +710,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             public void onChildViewDetachedFromWindow(@NonNull View v) {
             }
         });
-        if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
-                singleRow, cfg.dockBandAll));
+        if (dockRow) {
+            dockDecoration = new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
+                    singleRow, cfg.dockBandAll);
+            dockDecoration.setPaddingCapPx(cfg.dockPadding * density);
+            dockDecoration.setOnLeadingChanged(this::updateRowCentering);
+            if (dockHeader) dockDecoration.setBandListener(this::placeDockHeader);
+            grid.addItemDecoration(dockDecoration);
+        }
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
         if (animations && !reducedMotion) {
@@ -714,6 +730,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Order savedOrder = Order.load(Order.file(this));
         adapter.setSavedOrder(Order.ranks(savedOrder, dockApps), Order.docked(savedOrder, dockApps));
         grid.setAdapter(adapter);
+        // A single row shorter than the screen sits in the middle, and its band (drawn around the tiles) follows.
+        adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override public void onChanged() { grid.post(MainActivity.this::updateRowCentering); }
+            @Override public void onItemRangeInserted(int s, int c) { onChanged(); }
+            @Override public void onItemRangeRemoved(int s, int c) { onChanged(); }
+        });
+        grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) grid.post(() -> { updateDockWindow(); updateRowCentering(); });
+        });
 
         // tvOS layout: push the dock row towards the bottom of the screen, leaving room for
         // rows_below_dock grid rows under it; the rest of the grid stays below until you press Down.
@@ -721,7 +746,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int h = b - t;
             // Item height follows the tile size, which follows the columns and the rows that must fit (AppAdapter.tileWidthPx).
-            int inner = (r - l) - grid.getPaddingLeft() - grid.getPaddingRight();
+            int inner = (r - l) - grid.getPaddingLeft() - grid.getPaddingRight() + 2 * windowPad;
             int tileW = AppAdapter.tileWidthPx(inner, h, COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
             int itemH = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(tileW), density);
             int dockRow = itemH + (int) (AppAdapter.DOCK_EXTRA_DP * density);   // item height plus DockDecoration offsets
@@ -737,7 +762,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (!MainActivity.this.dockRow) want = (int) (AppAdapter.TOP_ROOM_DP * density);
             // A single row never shows the names under its tiles (the title above the row names the app), so the
             // 7dp gap and 22dp label item_app.xml keeps for them would only lift the row: sit it that much lower.
-            if (singleRow && !cfg.alwaysShowNames) want += (int) (29 * density);
+            if (singleRow && !cfg.alwaysShowNames && !cfg.dockCaption) want += (int) (29 * density);
+            // dock_header: the name is above the dock now, so the dock drops into the room the caption had below it.
+            if (dockHeader) want += (int) (40 * density);
             if (grid.getPaddingTop() != want) {
                 grid.setPadding(grid.getPaddingLeft(), want, grid.getPaddingRight(), grid.getPaddingBottom());
                 // A vertical grid parks the dock on the new padding line by scrolling (onTileFocused); a sideways
@@ -788,6 +815,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     glassTargetX -= dx;
                     glassScrollShiftX -= dx;
                     glass.setTranslationX(glass.getTranslationX() - dx);
+                    clipGlassToDock();
                 }
             }
         });
@@ -818,6 +846,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             @Override
             public void setValue(View v, float value) {
                 v.setTranslationX(value + glassScrollShiftX);
+                clipGlassToDock();
             }
         });
         springY = new SpringAnimation(glass, new FloatPropertyCompat<View>("glassContentY") {
@@ -1217,6 +1246,144 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** Rebuilds the tiles (and the module cards), then puts focus back where it was. */
+    private DockDecoration dockDecoration;
+    /** dock_visible: extra padding on each side of the row that leaves a window of that many apps; 0 when off. */
+    private int windowPad;
+    private int dockVisible;
+    /** dock_caption: the line under the dock that names the focused app, or null. */
+    private TextView dockCaption;
+    private boolean dockHeader;
+    private final Rect glassClip = new Rect();
+    private int basePadLeft = -1, basePadRight;
+
+    /** Fits the dock_visible window to the grid's width: pads the row, resizes the tiles' cells and clips to the window. */
+    /** dock_header: the top buttons lose their resting pill and shrink to the caption's type size. */
+    private void flattenTopButtons() {
+        ViewGroup bar = findViewById(R.id.topButtons);
+        int icon = Math.round(20 * density);
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View child = bar.getChildAt(i);
+            if (!(child instanceof TextView)) continue;
+            TextView b = (TextView) child;
+            b.setBackgroundResource(R.drawable.pill_bg_flat);
+            android.graphics.drawable.Drawable[] d = b.getCompoundDrawablesRelative();
+            if (d[0] != null) {
+                android.graphics.drawable.Drawable icon0 = d[0].mutate();
+                icon0.setBounds(0, 0, icon, icon);
+                b.setCompoundDrawablesRelative(icon0, d[1], d[2], d[3]);
+            }
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) b.getLayoutParams();
+            lp.height = Math.round(34 * density);
+            lp.setMarginStart(Math.round(4 * density));
+            if (b.getText().length() == 0 || lp.width == Math.round(42 * density)) {
+                lp.width = Math.round(34 * density);
+                b.setPadding(Math.round(7 * density), 0, Math.round(7 * density), 0);
+            } else {
+                b.setPadding(Math.round(10 * density), 0, Math.round(12 * density), 0);
+                b.setTextSize(15);
+            }
+            b.setLayoutParams(lp);
+        }
+    }
+
+    /** dock_header: the caption above the band's left corner, the top buttons above its right corner, on one line. */
+    private float[] headerBand;
+
+    private void placeDockHeader(float l, float t, float r, float b, float padding) {
+        if (dockCaption == null) return;
+        if (headerBand == null) {
+            // The buttons were resized after the band was first measured: place again once they have their new width.
+            findViewById(R.id.topButtons).addOnLayoutChangeListener((v, a, c, d, e, oa, oc, od, oe) -> {
+                if (headerBand != null && (d - a != od - oa || e - c != oe - oc))
+                    v.post(() -> placeDockHeader(headerBand[0], headerBand[1], headerBand[2], headerBand[3], headerBand[4]));
+            });
+        }
+        headerBand = new float[]{l, t, r, b, padding};
+        Rect band = new Rect(Math.round(l), Math.round(t), Math.round(r), Math.round(b));
+        root.offsetDescendantRectToMyCoords(grid, band);
+        ViewGroup bar = findViewById(R.id.topButtons);
+        // Measure the buttons where layout put them, then shift by the difference.
+        bar.setTranslationX(0f);
+        bar.setTranslationY(0f);
+        Rect at = new Rect(0, 0, bar.getWidth(), bar.getHeight());
+        root.offsetDescendantRectToMyCoords(bar, at);
+        int lineH = Math.max(Math.round(34 * density), dockCaption.getHeight());
+        float lineCenter = band.top - 4 * density - lineH / 2f;
+        dockCaption.setTranslationX(band.left + padding);
+        dockCaption.setTranslationY(lineCenter - dockCaption.getHeight() / 2f);
+        // Align the last visible button's own edge with the tiles' right edge, not the bar's (which has spare margin).
+        int lastRight = at.right;
+        for (int i = bar.getChildCount() - 1; i >= 0; i--) {
+            View c = bar.getChildAt(i);
+            if (c.getVisibility() == View.VISIBLE && c.getWidth() > 0) {
+                Rect cr = new Rect(0, 0, c.getWidth(), c.getHeight());
+                root.offsetDescendantRectToMyCoords(c, cr);
+                // The icon, not its padding, lines up with the tiles' right edge.
+                lastRight = cr.right - c.getPaddingRight();
+                break;
+            }
+        }
+        bar.setTranslationX(band.right - padding - lastRight);
+        // Centre on the buttons themselves: the bar can be taller than they are.
+        float buttonCenter = at.exactCenterY();
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View c = bar.getChildAt(i);
+            if (c.getVisibility() == View.VISIBLE && c.getWidth() > 0) {
+                Rect cr = new Rect(0, 0, c.getWidth(), c.getHeight());
+                root.offsetDescendantRectToMyCoords(c, cr);
+                buttonCenter = cr.exactCenterY();
+                break;
+            }
+        }
+        bar.setTranslationY(lineCenter - buttonCenter);
+    }
+
+    private void clipGlassToDock() {
+        if (windowPad <= 0) return;
+        Rect w = glassClip;
+        w.set(grid.getPaddingLeft(), 0, grid.getWidth() - grid.getPaddingRight(), grid.getHeight());
+        root.offsetDescendantRectToMyCoords(grid, w);
+        int slack = Math.round(10 * density);
+        float gx = glass.getLeft() + glass.getTranslationX();
+        glass.setClipBounds(new Rect(Math.round(w.left - slack - gx), -glass.getHeight(),
+                Math.round(w.right + slack - gx), glass.getHeight() * 2));
+    }
+
+    private void updateDockWindow() {
+        int n = dockVisible;
+        if (!singleRow || n <= 0 || n >= COLUMNS || grid.getWidth() <= 0) return;
+        if (basePadLeft < 0) { basePadLeft = grid.getPaddingLeft(); basePadRight = grid.getPaddingRight(); }
+        int full = grid.getWidth() - basePadLeft - basePadRight;
+        // The cells are whole pixels (AppAdapter: inner / columns), so the window is exactly n of them.
+        int pad = (full - n * (full / COLUMNS)) / 2;
+        if (pad != windowPad) {
+            windowPad = pad;
+            adapter.setWindowPad(pad);
+            if (dockDecoration != null) dockDecoration.setWindowPad(pad);
+            grid.setPadding(basePadLeft + pad, grid.getPaddingTop(), basePadRight + pad, grid.getPaddingBottom());
+            // Cells were sized for the old width: rebuild them.
+            grid.getRecycledViewPool().clear();
+            adapter.notifyDataSetChanged();
+            // The row was scrolled and focused for the old width: start again from the first app.
+            grid.scrollToPosition(0);
+            grid.post(() -> { focusTile(0); refitGlass(); });
+        }
+        // Tiles beyond the window are laid out but must not show; a little slack keeps the band's rounded ends.
+        int slack = Math.round(10 * density);
+        grid.setClipBounds(new Rect(grid.getPaddingLeft() - slack, 0, grid.getWidth() - grid.getPaddingRight() + slack, grid.getHeight()));
+    }
+
+
+    /** Centres a single row that has fewer tiles than the columns; a full row keeps filling the width and scrolls. */
+    private void updateRowCentering() {
+        if (!singleRow || dockDecoration == null || adapter == null) return;
+        int inner = grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight();
+        if (inner <= 0) return;
+        float cell = (inner + 2 * windowPad) / COLUMNS;
+        int shift = Math.max(Math.max(0, Math.round((inner - adapter.getItemCount() * cell) / 2f)), dockDecoration.neededLeading());
+        if (dockDecoration.setCenterShift(shift, rtlAppGrid)) grid.invalidateItemDecorations();
+    }
+
     private void reloadApps(boolean animate) {
         reloadApps(animate, true);
     }
@@ -1424,6 +1591,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final ViewTreeObserver.OnGlobalFocusChangeListener glassFocusListener = (oldF, newF) -> {
         boolean onTile = newF != null && newF.getId() == R.id.card;
         if (!onTile) hideGlass();
+        if (dockCaption != null && !onTile) dockCaption.setAlpha(0f);
     };
 
     private void onStorageMounted() {
@@ -1875,6 +2043,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     public void onTileFocused(int position, View card) {
         lastFocused = position;
         lastFocusedKey = adapter.keyAt(position);
+        if (dockCaption != null) {
+            String name = adapter.labelAt(position);
+            if (!name.contentEquals(dockCaption.getText())) dockCaption.setText(name);
+            dockCaption.setAlpha(1f);
+        }
         // Focus restored before the first layout (cold start): the tile has no size yet, and the glass
         // would be sized to 2*pad. Run again once the tile is laid out.
         if (card.getWidth() == 0) {
@@ -1921,6 +2094,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             springY.cancel();
             glass.setTranslationX(x);
             glass.setTranslationY(y);
+            clipGlassToDock();
             if (animations && !reducedMotion) glass.animate().alpha(1f).setDuration(180).start();
             else glass.setAlpha(1f);
             glassShown = true;
@@ -1929,6 +2103,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             springY.cancel();
             glass.setTranslationX(x);
             glass.setTranslationY(y);
+            clipGlassToDock();
         } else {
             springX.animateToFinalPosition(x - glassScrollShiftX);
             springY.animateToFinalPosition(y - glassScrollShift);
@@ -2791,7 +2966,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void updateClockVisibility() {
         boolean valid = System.currentTimeMillis() >= TIME_VALID_AFTER_MS;
-        clockBlock.setVisibility(valid ? View.VISIBLE : View.INVISIBLE);
+        clockBlock.setVisibility(valid && heroClock == null ? View.VISIBLE : View.INVISIBLE);
+        if (heroClock != null) heroClock.setVisibility(valid ? View.VISIBLE : View.INVISIBLE);
         handler.removeCallbacks(clockCheck);
         if (valid) {
             updateGreeting();
@@ -3954,6 +4130,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Some firmware has no App info page at all; a row that only toasts "can't open" helps nobody.
         Intent info = SystemSettings.appInfo(this, pkg);
         if (info != null) addSettingsMenuRow(rows, popup, R.string.library_app_info, () -> open(info));
+        // System apps cannot be removed, so the row only appears for apps the user installed.
+        Intent uninstall = SystemSettings.uninstall(this, pkg);
+        if (uninstall != null) addSettingsMenuRow(rows, popup, R.string.tile_uninstall, () -> open(uninstall));
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
         // Dock tiles sit near the bottom of the screen: open the menu above the tile when it would not fit below.
