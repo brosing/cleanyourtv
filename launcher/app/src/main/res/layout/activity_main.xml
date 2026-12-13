@@ -23,15 +23,15 @@
         android:visibility="gone"
         android:importantForAccessibility="no" />
 
-    <!-- Centred hero clock (hero_clock); hidden otherwise. -->
+    <!-- Centred hero clock (hero_clock): the time, with the greeting and under it the date at its right; hidden otherwise. -->
     <LinearLayout
         android:id="@+id/heroClock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginBottom="48dp"
-        android:gravity="center_horizontal"
-        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:visibility="gone">
 
         <TextClock
@@ -49,18 +49,38 @@
             android:shadowColor="#66000000"
             android:shadowRadius="18" />
 
-        <TextClock
-            android:id="@+id/heroClockDate"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:format12Hour="EEEE, MMMM d"
-            android:format24Hour="EEEE, MMMM d"
-            android:textColor="#D9FFFFFF"
-            android:textSize="22sp"
-            android:fontFamily="@string/font_regular"
-            android:shadowColor="#66000000"
-            android:shadowRadius="12" />
+            android:layout_marginStart="28dp"
+            android:gravity="start"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/heroGreeting"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:textColor="#F2FFFFFF"
+                android:textSize="30sp"
+                android:fontFamily="@string/font_medium"
+                android:includeFontPadding="false"
+                android:shadowColor="#66000000"
+                android:shadowRadius="12" />
+
+            <TextClock
+                android:id="@+id/heroClockDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:format12Hour="EEEE, MMMM d"
+                android:format24Hour="EEEE, MMMM d"
+                android:textColor="#D9FFFFFF"
+                android:textSize="22sp"
+                android:fontFamily="@string/font_regular"
+                android:shadowColor="#66000000"
+                android:shadowRadius="12" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- The focused app's name under the dock (dock_caption); hidden otherwise. -->

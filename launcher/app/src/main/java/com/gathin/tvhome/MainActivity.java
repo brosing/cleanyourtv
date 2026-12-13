@@ -185,6 +185,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private View clockBlock;
     /** The centred clock of hero_clock, or null; it replaces clockBlock, which then stays invisible. */
     private View heroClock;
+    /** hero_clock: the greeting beside the time; it shows the same text as the normal greeting. */
+    private TextView heroGreeting;
     private View btnInputs;
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
     private boolean showInputsPill = true;
@@ -569,6 +571,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         greetingColor = greeting.getCurrentTextColor();
         if (!cfg.showGreeting) greeting.setVisibility(View.GONE);
         heroClock = cfg.heroClock ? findViewById(R.id.heroClock) : null;
+        heroGreeting = heroClock != null ? findViewById(R.id.heroGreeting) : null;
         // Keep the other header layouts as designed: their extra lines change the block's centre.
         if (!cfg.showGreeting && !cfg.dateBelowClock && !cfg.shamsiDate && !cfg.lunarDate
                 && !cfg.topMenu && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
@@ -715,20 +718,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     singleRow, cfg.dockBandAll);
             dockDecoration.setPaddingCapPx(cfg.dockPadding * density);
             dockDecoration.setOnLeadingChanged(this::updateRowCentering);
-            if (cfg.dockReflection) {
-                reflection = new ReflectionView(this, root, grid, density);
-                root.addView(reflection, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
-                    @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) { reflection.touch(); }
-                });
-                grid.addOnLayoutChangeListener((v, a, b, c, d, oa, ob, oc, od) -> reflection.touch());
-            }
             final boolean frost = wallpaperPlayer != null && wallpaperPlayer.blurView() != null;
-            if (dockHeader || frost || reflection != null) {
+            if (dockHeader || frost) {
                 dockDecoration.setBandListener((l, t, r, b, p) -> {
                     if (dockHeader) placeDockHeader(l, t, r, b, p);
                     if (frost) frostBand(l, t, r, b);
-                    if (reflection != null) reflection.touch();
                 });
             }
             grid.addItemDecoration(dockDecoration);
@@ -1303,9 +1297,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** dock_header: the caption above the band's left corner, the top buttons above its right corner, on one line. */
     private float[] headerBand;
-    /** dock_reflection: the mirrored tiles under the dock. */
-    private ReflectionView reflection;
-
     /** dock_blur: the blurred wallpaper copy shows only inside the dock band, with the band's rounded corners. */
     private void frostBand(float l, float t, float r, float b) {
         ImageView blur = wallpaperPlayer.blurView();
@@ -2072,7 +2063,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     public void onTileFocused(int position, View card) {
-        if (reflection != null) reflection.touch();
         lastFocused = position;
         lastFocusedKey = adapter.keyAt(position);
         if (dockCaption != null) {
@@ -3053,6 +3043,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     : getString(R.string.greeting_with_name, getString(res), greetingName));
             greeting.setTextColor(greetingColor);
         }
+        if (heroGreeting != null) heroGreeting.setText(greeting.getText());
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));
         if (lunar) lunarDate.setText(Lunar.today(getResources(), lunarOffset));
     }

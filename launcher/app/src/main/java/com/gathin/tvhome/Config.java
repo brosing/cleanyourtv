@@ -214,8 +214,8 @@ final class Config {
     final boolean dockCaption;
     /** With dock_caption: the name sits above the dock's left, the top buttons above its right as plain icons, and the dock is lower (config.xml, dock_header). */
     final boolean dockHeader;
-    /** dock_blur: the dock band frosts the wallpaper behind it. dock_reflection: the tiles mirror, fading, under the band. wallpaper_motion: pictures crossfade and drift slowly. */
-    final boolean dockBlur, dockReflection, wallpaperMotion;
+    /** dock_blur: the dock band frosts the wallpaper behind it. wallpaper_motion: pictures crossfade and drift slowly. */
+    final boolean dockBlur, wallpaperMotion;
     /** Cap on the dock band's padding around the tiles, in dp; 0 = the gap between tiles (config.xml, dock_padding). */
     final int dockPadding;
     /** Home puts the remote's accessibility helpers back after a force stop (restore_key_services; ServiceRepair). */
@@ -316,7 +316,7 @@ final class Config {
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean dockBand, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
                    Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean waitStorage, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
-                   boolean settingsKeyClearTask, boolean settingsButtonPanel, boolean heroClock, int dockVisible, boolean dockCaption, boolean dockHeader, int dockPadding, boolean dockBlur, boolean dockReflection, boolean wallpaperMotion) {
+                   boolean settingsKeyClearTask, boolean settingsButtonPanel, boolean heroClock, int dockVisible, boolean dockCaption, boolean dockHeader, int dockPadding, boolean dockBlur, boolean wallpaperMotion) {
         this.handleViewInputs = handleViewInputs;
         this.tileMenu = tileMenu;
         this.inputKeycodes = inputKeycodes;
@@ -394,7 +394,6 @@ final class Config {
         this.dockHeader = dockHeader && dockCaption;
         this.dockPadding = dockPadding;
         this.dockBlur = dockBlur;
-        this.dockReflection = dockReflection;
         this.wallpaperMotion = wallpaperMotion;
         this.restoreKeyServices = restoreKeyServices;
         this.wallpaperEnabled = wallpaperEnabled;
@@ -550,7 +549,6 @@ final class Config {
         boolean dockHeader = res.getBoolean(R.bool.dock_header);
         int dockPadding = res.getInteger(R.integer.dock_padding);
         boolean dockBlur = res.getBoolean(R.bool.dock_blur);
-        boolean dockReflection = res.getBoolean(R.bool.dock_reflection);
         boolean wallpaperMotion = res.getBoolean(R.bool.wallpaper_motion);
         boolean restoreKeyServices = res.getBoolean(R.bool.restore_key_services);
         int[] inputKeycodes = res.getIntArray(R.array.input_key_keycodes);
@@ -677,7 +675,6 @@ final class Config {
             dockHeader = bool(json, "dock_header", dockHeader);
             dockPadding = json.optInt("dock_padding", dockPadding);
             dockBlur = bool(json, "dock_blur", dockBlur);
-            dockReflection = bool(json, "dock_reflection", dockReflection);
             wallpaperMotion = bool(json, "wallpaper_motion", wallpaperMotion);
             restoreKeyServices = bool(json, "restore_key_services", restoreKeyServices);
             inputKeycodes = intArray(json, "input_key_keycodes", inputKeycodes);
@@ -789,7 +786,7 @@ final class Config {
                 Math.max(0, Math.min(90, clockWallpaperDim)), clockGlow, glassStyle, singleRow && dockRow, dockBandAll, lunar, lunarOffset,
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
-                settingsKeyClearTask, settingsButtonPanel, heroClock, Math.max(0, dockVisible), dockCaption, dockHeader, Math.max(0, dockPadding), dockBlur, dockReflection, wallpaperMotion);
+                settingsKeyClearTask, settingsButtonPanel, heroClock, Math.max(0, dockVisible), dockCaption, dockHeader, Math.max(0, dockPadding), dockBlur, wallpaperMotion);
     }
 
     /**

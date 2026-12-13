@@ -205,11 +205,10 @@
          true in a theme's config.json. -->
     <bool name="dock_header">false</bool>
     <!-- dock_blur: the dock band frosts the wallpaper behind it (a small blurred copy, drawn only inside the band).
-         dock_reflection: the dock tiles mirror, fading out, just under the band. wallpaper_motion: the wallpaper
-         crossfades between pictures and drifts slowly (a gentle zoom and pan). All off by default; themes can set
-         "dock_blur", "dock_reflection" and "wallpaper_motion". -->
+         wallpaper_motion: the wallpaper
+         crossfades between pictures and drifts slowly (a gentle zoom and pan). Both off by default; themes can set
+         "dock_blur" and "wallpaper_motion". -->
     <bool name="dock_blur">false</bool>
-    <bool name="dock_reflection">false</bool>
     <bool name="wallpaper_motion">false</bool>
     <!-- With dock_even_padding: the most padding, in dp, the dock band keeps around its tiles (top, left, bottom and
          right alike). 0 = as much as the gap between tiles. Can also be set with "dock_padding" in a theme. -->
