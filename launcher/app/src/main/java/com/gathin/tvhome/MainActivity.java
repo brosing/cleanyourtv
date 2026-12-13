@@ -3898,15 +3898,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return popup;
     }
 
-    /** Drop in: fade and unfold from the top edge, hanging under the anchor pill. */
+    /** Pop out above the anchor when it fits (the header sits just over the dock), else drop in below it. */
     private void dropIn(PopupWindow popup, View panel, View anchor, int gravity) {
+        int gap = (int) (10 * density);
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int height = panel.getMeasuredHeight(), width = Math.max(popup.getWidth(), panel.getMeasuredWidth());
+        int[] at = new int[2];
+        anchor.getLocationInWindow(at);
+        long dur = reducedMotion ? Motion.REDUCED_MS : 220;
+        android.view.animation.Interpolator ease = new android.view.animation.DecelerateInterpolator(1.6f);
         panel.setAlpha(0f);
-        panel.setPivotY(0f);
-        panel.setScaleY(0.92f);
-        panel.setTranslationY(-8 * density);
-        popup.showAsDropDown(anchor, 0, (int) (10 * density), gravity);
-        panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(reducedMotion ? Motion.REDUCED_MS : 220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        if (at[1] - gap - height >= 0) {
+            int x = (gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.END ? at[0] + anchor.getWidth() - width : at[0];
+            x = Math.max(0, Math.min(x, root.getWidth() - width));
+            panel.setPivotY(height);
+            panel.setScaleY(0.92f);
+            panel.setTranslationY(8 * density);
+            popup.showAtLocation(root, Gravity.NO_GRAVITY, x, at[1] - gap - height);
+        } else {
+            panel.setPivotY(0f);
+            panel.setScaleY(0.92f);
+            panel.setTranslationY(-8 * density);
+            popup.showAsDropDown(anchor, 0, gap, gravity);
+        }
+        panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(dur).setInterpolator(ease).start();
     }
 
     private View addSeparator(LinearLayout rows) {
