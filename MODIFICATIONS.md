@@ -18,3 +18,9 @@ Push it without the repo's Python tooling:
     adb push themes/nature-dock/wallpapers/. $D/wallpapers/
 
 Build: `cd launcher && JAVA_HOME=<JDK 17-21> ./gradlew assembleRelease` (Gradle 8.9 does not run on JDK 25).
+
+## Weather beside the greeting
+
+With `hero_clock`, set `"weather_latitude"` and `"weather_longitude"` in the theme's `config.json` to show
+"Good evening · 24°C ☁" (Open-Meteo, no account, refreshed about every 30 minutes). Unset, the app makes no
+network requests. The shipped theme leaves them out; put your own coordinates in the copy you push to the TV.

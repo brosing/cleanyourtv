@@ -187,6 +187,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private View heroClock;
     /** hero_clock: the greeting beside the time; it shows the same text as the normal greeting. */
     private TextView heroGreeting;
+    /** weather_latitude and weather_longitude set: the temperature and sky after the hero greeting. */
+    private WeatherFetcher weather;
+
+    private void updateHeroGreeting() {
+        if (heroGreeting == null) return;
+        String w = weather != null ? weather.summary() : "";
+        heroGreeting.setText(w.isEmpty() ? greeting.getText() : greeting.getText() + " \u00B7 " + w);
+    }
     private View btnInputs;
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
     private boolean showInputsPill = true;
@@ -572,6 +580,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!cfg.showGreeting) greeting.setVisibility(View.GONE);
         heroClock = cfg.heroClock ? findViewById(R.id.heroClock) : null;
         heroGreeting = heroClock != null ? findViewById(R.id.heroGreeting) : null;
+        weather = heroGreeting != null && !Double.isNaN(cfg.weatherLat) && !Double.isNaN(cfg.weatherLon)
+                ? new WeatherFetcher(cfg.weatherLat, cfg.weatherLon, this::updateHeroGreeting) : null;
         // Keep the other header layouts as designed: their extra lines change the block's centre.
         if (!cfg.showGreeting && !cfg.dateBelowClock && !cfg.shamsiDate && !cfg.lunarDate
                 && !cfg.topMenu && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
@@ -3043,7 +3053,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     : getString(R.string.greeting_with_name, getString(res), greetingName));
             greeting.setTextColor(greetingColor);
         }
-        if (heroGreeting != null) heroGreeting.setText(greeting.getText());
+        updateHeroGreeting();
+        if (weather != null) weather.refreshIfDue();
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));
         if (lunar) lunarDate.setText(Lunar.today(getResources(), lunarOffset));
     }

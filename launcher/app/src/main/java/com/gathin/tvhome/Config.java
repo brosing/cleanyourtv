@@ -216,6 +216,8 @@ final class Config {
     final boolean dockHeader;
     /** dock_blur: the dock band frosts the wallpaper behind it. wallpaper_motion: pictures crossfade and drift slowly. */
     final boolean dockBlur, wallpaperMotion;
+    /** weather_latitude / weather_longitude: where the hero greeting's weather is read for (Open-Meteo); NaN leaves it off. */
+    final double weatherLat, weatherLon;
     /** Cap on the dock band's padding around the tiles, in dp; 0 = the gap between tiles (config.xml, dock_padding). */
     final int dockPadding;
     /** Home puts the remote's accessibility helpers back after a force stop (restore_key_services; ServiceRepair). */
@@ -316,7 +318,7 @@ final class Config {
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean dockBand, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
                    Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean waitStorage, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
-                   boolean settingsKeyClearTask, boolean settingsButtonPanel, boolean heroClock, int dockVisible, boolean dockCaption, boolean dockHeader, int dockPadding, boolean dockBlur, boolean wallpaperMotion) {
+                   boolean settingsKeyClearTask, boolean settingsButtonPanel, boolean heroClock, int dockVisible, boolean dockCaption, boolean dockHeader, int dockPadding, boolean dockBlur, boolean wallpaperMotion, double weatherLat, double weatherLon) {
         this.handleViewInputs = handleViewInputs;
         this.tileMenu = tileMenu;
         this.inputKeycodes = inputKeycodes;
@@ -395,6 +397,8 @@ final class Config {
         this.dockPadding = dockPadding;
         this.dockBlur = dockBlur;
         this.wallpaperMotion = wallpaperMotion;
+        this.weatherLat = weatherLat;
+        this.weatherLon = weatherLon;
         this.restoreKeyServices = restoreKeyServices;
         this.wallpaperEnabled = wallpaperEnabled;
         this.wallpaper = wallpaper;
@@ -550,6 +554,7 @@ final class Config {
         int dockPadding = res.getInteger(R.integer.dock_padding);
         boolean dockBlur = res.getBoolean(R.bool.dock_blur);
         boolean wallpaperMotion = res.getBoolean(R.bool.wallpaper_motion);
+        double weatherLat = Double.NaN, weatherLon = Double.NaN;
         boolean restoreKeyServices = res.getBoolean(R.bool.restore_key_services);
         int[] inputKeycodes = res.getIntArray(R.array.input_key_keycodes);
         boolean handleViewInputs = res.getBoolean(R.bool.handle_view_inputs);
@@ -676,6 +681,8 @@ final class Config {
             dockPadding = json.optInt("dock_padding", dockPadding);
             dockBlur = bool(json, "dock_blur", dockBlur);
             wallpaperMotion = bool(json, "wallpaper_motion", wallpaperMotion);
+            weatherLat = json.optDouble("weather_latitude", weatherLat);
+            weatherLon = json.optDouble("weather_longitude", weatherLon);
             restoreKeyServices = bool(json, "restore_key_services", restoreKeyServices);
             inputKeycodes = intArray(json, "input_key_keycodes", inputKeycodes);
             handleViewInputs = bool(json, "handle_view_inputs", handleViewInputs);
@@ -786,7 +793,7 @@ final class Config {
                 Math.max(0, Math.min(90, clockWallpaperDim)), clockGlow, glassStyle, singleRow && dockRow, dockBandAll, lunar, lunarOffset,
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
-                settingsKeyClearTask, settingsButtonPanel, heroClock, Math.max(0, dockVisible), dockCaption, dockHeader, Math.max(0, dockPadding), dockBlur, wallpaperMotion);
+                settingsKeyClearTask, settingsButtonPanel, heroClock, Math.max(0, dockVisible), dockCaption, dockHeader, Math.max(0, dockPadding), dockBlur, wallpaperMotion, weatherLat, weatherLon);
     }
 
     /**
