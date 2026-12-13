@@ -1,15 +1,19 @@
-# CleanYourTV, SongTV fork
+# SingTV
 
-A fork of [Gathin23/cleanyourtv](https://github.com/Gathin23/cleanyourtv) (MIT) with a redesigned home screen:
-a big clock with the greeting and weather beside it, a frosted glass dock of four apps over a slowly drifting
-nature wallpaper, and a long-press **Uninstall** on every app.
+*A minimal Android TV home screen, built for people who only have a few apps.*
+
+SingTV is a fork of [CleanYourTV](https://github.com/Gathin23/cleanyourtv) (MIT) with a deliberately quiet home screen.
+No rows of suggestions, no ads, no clutter: a big clock with the greeting and weather beside it, a frosted glass dock
+with the four apps you actually use, and a slowly drifting nature wallpaper. If you have a handful of apps and want the
+TV to get out of the way, this is for you. Need more? The dock row scrolls, and a long-press gives **App info** and
+**Uninstall** on any app.
 
 **The original project, its TV cleaning workflow, supported TVs, restore steps and translations are unchanged:
 read the original README: [README.upstream.md](README.upstream.md)** (or the
 [upstream repo](https://github.com/Gathin23/cleanyourtv#readme)). Everything there still applies to this fork.
 
 <p align="center">
-  <img src="docs/songtv/home.jpg" alt="The SongTV home screen: a large clock with 'Good evening · 25°C' and the date beside it, over a waterfall wallpaper, with a glass dock of YouTube, Netflix, Google Play Store and Prime Video." width="800">
+  <img src="docs/songtv/home.jpg" alt="The SingTV home screen: a large clock with 'Good evening · 25°C' and the date beside it, over a waterfall wallpaper, with a glass dock of YouTube, Netflix, Google Play Store and Prime Video." width="800">
 </p>
 
 <p align="center">
